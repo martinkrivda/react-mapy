@@ -1,7 +1,7 @@
 # react-mapy
 
 [![CI](https://img.shields.io/github/actions/workflow/status/martinkrivda/react-mapy/ci.yaml?branch=main&label=CI)](https://github.com/martinkrivda/react-mapy/actions/workflows/ci.yaml)
-[![Node.js Version](https://img.shields.io/badge/node.js-dev%2024.14.1%20%7C%20runtime%2022.20%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Node.js Version](https://img.shields.io/badge/node.js-dev%2026.14.0%20LTS-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![pnpm Version](https://img.shields.io/badge/pnpm-10.33.0-F69220?logo=pnpm&logoColor=white)](https://pnpm.io/)
 [![React](https://img.shields.io/badge/react-19-149ECA?logo=react&logoColor=white)](https://react.dev/)
 [![Leaflet](https://img.shields.io/badge/leaflet-1.9.4-199900?logo=leaflet&logoColor=white)](https://leafletjs.com/)
@@ -57,9 +57,9 @@ test/           Vitest unit and component tests
 
 ## Requirements
 
-- development in this repository is pinned to Node.js [`.nvmrc`](./.nvmrc): `24.14.1`
+- development in this repository is pinned to Node.js [`.nvmrc`](./.nvmrc): `26.14.0`
 - repository tooling is pinned via `packageManager` in [`package.json`](./package.json): pnpm `10.33.0`
-- the published library declares Node compatibility as `>=22.20.0 <25`
+- the published library declares Node compatibility as `>=22.20.0 <25 || ^26.0.0`
 - repository development expects pnpm `>=10.33.0 <11`
 
 Recommended development setup:
@@ -76,7 +76,7 @@ pnpm -v
 Expected output:
 
 ```bash
-v24.14.1
+v26.14.0
 10.33.0
 ```
 
@@ -85,7 +85,7 @@ Version usage in this repository:
 - local development uses `.nvmrc` for `nvm install` and `nvm use`
 - `corepack` installs and activates the pinned pnpm version from `packageManager`
 - release and documentation builds use the same Node version from `.nvmrc`
-- validation runs in CI on both Node `22.20.0` and Node `24.14.1`
+- validation runs in CI on both Node `22.20.0` and Node `26.14.0`
 - projects consuming the library can stay on compatible LTS runtimes such as Node `22.20.0` if their setup does not require the repository development toolchain
 
 For consumers of the published package:
@@ -405,12 +405,34 @@ You can also extend a preset:
     accentColor: '#18181b',
     controlBorderColor: '#a1a1aa',
     tileFilter: 'grayscale(0.18) saturate(0.8) contrast(0.96)',
+    tileMask: 'linear-gradient(to right, transparent 0, #000 320px)',
   }}
   zoom={13}
 >
   <MapTileLayer provider={provider} />
 </LeafletMap>
 ```
+
+`tileMask` accepts a CSS `mask-image` value. It applies to the Leaflet raster tile
+pane only: markers, popups, controls and pointer interactions are unchanged.
+If omitted, the tiles are not masked.
+
+### Tile Error Diagnostics
+
+```tsx
+<MapTileLayer
+  provider={provider}
+  onTileError={({ url, coords }) => reportTileFailure({ url, coords })}
+  tileErrorFallback={<p role="status">Map tiles are temporarily unavailable.</p>}
+/>
+```
+
+All options are opt-in. The callback receives the failed image URL and Leaflet XYZ
+coordinates, with `apikey` and `key` query parameters removed. Image load errors
+do not reveal an HTTP status or whether the browser blocked the response. The
+fallback overlays the map without blocking pointer interaction after four
+consecutive failures (configurable via `tileErrorThreshold`). Any successfully
+loaded raster tile resets the streak and hides the fallback.
 
 ### GPX Tracks
 

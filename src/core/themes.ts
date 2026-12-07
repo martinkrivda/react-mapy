@@ -24,6 +24,8 @@ export interface MapThemeDefinition {
   popupColor: string;
   popupShadow: string;
   tileFilter: string;
+  /** CSS mask-image for the raster tile pane only. */
+  tileMask?: string;
   tileOpacity: number;
 }
 

@@ -1,3 +1,5 @@
+import type { Map as LeafletMapInstance } from 'leaflet';
+
 const MAP_THEME_STYLE_ELEMENT_ID = 'react-mapy-theme-styles';
 
 const MAP_THEME_CSS = `
@@ -121,4 +123,55 @@ export function ensureMapThemeStyles(): void {
   styleElement.id = MAP_THEME_STYLE_ELEMENT_ID;
   styleElement.textContent = MAP_THEME_CSS;
   document.head.append(styleElement);
+}
+
+/**
+ * The Leaflet tile pane has no intrinsic dimensions and moves with mapPane.
+ * Paint a viewport-sized mask in pane coordinates without creating new hit targets.
+ */
+export function applyTileMask(map: LeafletMapInstance, maskImage: string): () => void {
+  const pane = map.getPane('tilePane');
+  if (!pane) return () => {};
+
+  const { style } = pane;
+  const maskProperties = ['mask-image', 'mask-repeat', 'mask-clip', 'mask-size', 'mask-position'];
+  const properties = [
+    'width',
+    'height',
+    'pointer-events',
+    ...maskProperties.flatMap((name) => [name, `-webkit-${name}`]),
+  ];
+  const previous = properties.map((name) => ({
+    name,
+    value: style.getPropertyValue(name),
+    priority: style.getPropertyPriority(name),
+  }));
+  const setMaskProperty = (property: string, value: string) => {
+    style.setProperty(`-webkit-${property}`, value);
+    style.setProperty(property, value);
+  };
+  const syncViewport = () => {
+    const { x, y } = map.getSize();
+    const origin = map.containerPointToLayerPoint([0, 0]);
+    // Chromium does not paint a CSS mask on a zero-sized pane.
+    style.width = `${x}px`;
+    style.height = `${y}px`;
+    setMaskProperty('mask-size', `${x}px ${y}px`);
+    setMaskProperty('mask-position', `${origin.x}px ${origin.y}px`);
+  };
+
+  style.pointerEvents = 'none';
+  setMaskProperty('mask-image', maskImage);
+  setMaskProperty('mask-repeat', 'no-repeat');
+  setMaskProperty('mask-clip', 'no-clip');
+  syncViewport();
+  map.on('move resize', syncViewport);
+
+  return () => {
+    map.off('move resize', syncViewport);
+    for (const { name, value, priority } of previous) {
+      if (value) style.setProperty(name, value, priority);
+      else style.removeProperty(name);
+    }
+  };
 }
