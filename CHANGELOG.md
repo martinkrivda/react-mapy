@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0
+
+### Minor Changes
+
+### minor
+
+- Add an optional tile-only CSS mask to Leaflet themes, without changing markers, popups, controls, or pointer interactions.
+- Add opt-in tile load diagnostics with API key query parameters removed and a configurable fallback that clears on tile recovery.
+- Use Node.js 26 LTS for development and releases, while retaining support for existing compatible Node.js runtimes.
+
+### Patch Changes
+
+### patch
+
+- Require fast-xml-parser 5.12.1 or later to include the upstream XML validation security fixes.
+
 ## 0.2.1
 
 ### Patch Changes
