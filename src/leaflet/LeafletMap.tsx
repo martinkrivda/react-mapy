@@ -13,7 +13,7 @@ import { resolveMapTheme, type MapTheme } from '../core/themes';
 import type { GeoPointLike } from '../core/types';
 import { LeafletMapContext } from './context';
 import { isMapUsable } from './lifecycle';
-import { ensureMapThemeStyles } from './themeStyles';
+import { applyTileMask, ensureMapThemeStyles } from './themeStyles';
 
 /**
  * Props for the root Leaflet map wrapper.
@@ -83,6 +83,7 @@ export function LeafletMap({
   const whenReadyRef = useRef(whenReady);
   const [map, setMap] = useState<LeafletMapInstance | null>(null);
   const resolvedTheme = resolveMapTheme(theme);
+  const { tileMask } = resolvedTheme;
 
   useEffect(() => {
     whenReadyRef.current = whenReady;
@@ -131,6 +132,12 @@ export function LeafletMap({
 
     mapRef.current.setView(toLatLngTuple(center), zoom, { animate: false });
   }, [center, zoom]);
+
+  useEffect(() => {
+    if (map && tileMask && isMapUsable(map)) {
+      return applyTileMask(map, tileMask);
+    }
+  }, [map, tileMask]);
 
   return (
     <div
