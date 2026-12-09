@@ -415,6 +415,7 @@ You can also extend a preset:
 
 `tileMask` accepts a CSS `mask-image` value. It applies to the Leaflet raster tile
 pane only: markers, popups, controls and pointer interactions are unchanged.
+The mask stays aligned with the viewport when the map is panned, zoomed, or resized.
 If omitted, the tiles are not masked.
 
 ### Tile Error Diagnostics

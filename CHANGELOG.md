@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1
+
+### Patch Changes
+
+### patch
+
+- Keep the tile-only CSS mask aligned with the viewport when panning, zooming, or resizing a Leaflet map.
+
 ## 0.3.0
 
 ### Minor Changes

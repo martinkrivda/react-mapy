@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor } from 'storybook/test';
 
 import {
   FitToData,
@@ -289,4 +290,85 @@ export const FitToDataController: Story = {
       </LeafletMap>
     </StoryFrame>
   ),
+};
+
+const fixtureTile = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#57b783"/><path d="M0 0H256M0 0V256M0 0L256 256" stroke="#1b5441" stroke-width="4"/></svg>',
+)}`;
+const tileMaskProvider = {
+  ...createMapyProvider({ apiKey: 'fixture' }),
+  urlTemplate: fixtureTile,
+  attribution: 'Test tiles',
+};
+
+export const TileMaskPanning: Story = {
+  args: {
+    center: pragueCenter,
+    mapOptions: { inertia: false },
+    theme: { extends: 'neutral', tileMask: 'linear-gradient(to right, transparent, #000 65%)' },
+    zoom: 13,
+  },
+  render: (args) => (
+    <StoryFrame
+      title="Tile mask while panning"
+      summary="Drag the map. The fade stays fixed to the viewport."
+    >
+      <LeafletMap {...args} aria-label="Tile mask test map">
+        <MapTileLayer provider={tileMaskProvider} showProviderBranding={false} />
+        <MarkerLayer position={pragueCenter} popupText="Prague city center" />
+      </LeafletMap>
+    </StoryFrame>
+  ),
+  play: async ({ canvasElement }) => {
+    const map = canvasElement.querySelector<HTMLElement>('.react-mapy');
+    if (!map) throw new Error('Leaflet map container missing');
+    const pane = await waitFor(() => {
+      const tiles = map.querySelector<HTMLElement>('.leaflet-tile-pane');
+      if (!tiles || !tiles.style.maskImage) throw new Error('Tile mask not ready');
+      return tiles;
+    });
+
+    const drag = async (delta: number) => {
+      const { left, top, width, height } = map.getBoundingClientRect();
+      const x = left + width * 0.6;
+      const y = top + height * 0.5;
+      const previousPosition = pane.style.maskPosition;
+      const mouse = (type: string, dx: number, buttons: number) => {
+        const event = new MouseEvent(type, {
+          bubbles: true,
+          clientX: x + dx,
+          clientY: y + dx / 2,
+          buttons,
+          button: 0,
+        });
+        // Leaflet 1.9 checks the legacy primary-button field on mousedown.
+        if (type === 'mousedown') Object.defineProperty(event, 'which', { value: 1 });
+        map.dispatchEvent(event);
+      };
+      mouse('mousedown', 0, 1);
+      try {
+        mouse('mousemove', delta / 2, 1);
+        mouse('mousemove', delta, 1);
+        await waitFor(async () => {
+          await expect(pane.style.maskPosition).not.toBe(previousPosition);
+        });
+      } finally {
+        mouse('mouseup', delta, 0);
+      }
+
+      const viewport = map.getBoundingClientRect();
+      const maskBox = pane.getBoundingClientRect();
+      await expect(maskBox.left).toBeLessThanOrEqual(viewport.left + map.clientLeft + 1);
+      await expect(maskBox.top).toBeLessThanOrEqual(viewport.top + map.clientTop + 1);
+      await expect(maskBox.right).toBeGreaterThanOrEqual(
+        viewport.left + map.clientLeft + map.clientWidth - 1,
+      );
+      await expect(maskBox.bottom).toBeGreaterThanOrEqual(
+        viewport.top + map.clientTop + map.clientHeight - 1,
+      );
+    };
+
+    await drag(90);
+    await drag(-180);
+  },
 };
