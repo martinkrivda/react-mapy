@@ -125,27 +125,25 @@ export function ensureMapThemeStyles(): void {
   document.head.append(styleElement);
 }
 
+type TileMaskMap = Pick<
+  LeafletMapInstance,
+  'getPane' | 'getSize' | 'containerPointToLayerPoint'
+> & {
+  on(events: string, listener: () => void): unknown;
+  off(events: string, listener: () => void): unknown;
+};
+
+const TILE_MASK_VIEWPORT_EVENTS = 'move zoom viewreset resize';
+
 /**
- * The Leaflet tile pane has no intrinsic dimensions and moves with mapPane.
- * Paint a viewport-sized mask in pane coordinates without creating new hit targets.
+ * Cover the viewport with a tile-only mask without moving the tiles themselves.
  */
-export function applyTileMask(map: LeafletMapInstance, maskImage: string): () => void {
+export function applyTileMask(map: TileMaskMap, maskImage: string): () => void {
   const pane = map.getPane('tilePane');
   if (!pane) return () => {};
 
   const { style } = pane;
-  const maskProperties = ['mask-image', 'mask-repeat', 'mask-clip', 'mask-size', 'mask-position'];
-  const properties = [
-    'width',
-    'height',
-    'pointer-events',
-    ...maskProperties.flatMap((name) => [name, `-webkit-${name}`]),
-  ];
-  const previous = properties.map((name) => ({
-    name,
-    value: style.getPropertyValue(name),
-    priority: style.getPropertyPriority(name),
-  }));
+  const previous = style.cssText;
   const setMaskProperty = (property: string, value: string) => {
     style.setProperty(`-webkit-${property}`, value);
     style.setProperty(property, value);
@@ -153,25 +151,33 @@ export function applyTileMask(map: LeafletMapInstance, maskImage: string): () =>
   const syncViewport = () => {
     const { x, y } = map.getSize();
     const origin = map.containerPointToLayerPoint([0, 0]);
-    // Chromium does not paint a CSS mask on a zero-sized pane.
-    style.width = `${x}px`;
-    style.height = `${y}px`;
+    const extendLeft = Math.max(0, -origin.x);
+    const extendTop = Math.max(0, -origin.y);
+
+    // Expand the border box, but keep the padding origin at layer (0, 0)
+    // so the tile layers retain their original containing block.
+    style.borderWidth = `${extendTop}px 0px 0px ${extendLeft}px`;
+    style.left = `${-extendLeft}px`;
+    style.top = `${-extendTop}px`;
+    style.width = `${Math.max(0, origin.x + x)}px`;
+    style.height = `${Math.max(0, origin.y + y)}px`;
     setMaskProperty('mask-size', `${x}px ${y}px`);
     setMaskProperty('mask-position', `${origin.x}px ${origin.y}px`);
   };
 
+  style.boxSizing = 'content-box';
+  style.borderStyle = 'solid';
+  style.borderColor = 'transparent';
   style.pointerEvents = 'none';
   setMaskProperty('mask-image', maskImage);
   setMaskProperty('mask-repeat', 'no-repeat');
-  setMaskProperty('mask-clip', 'no-clip');
+  setMaskProperty('mask-origin', 'padding-box');
+  setMaskProperty('mask-clip', 'border-box');
   syncViewport();
-  map.on('move resize', syncViewport);
+  map.on(TILE_MASK_VIEWPORT_EVENTS, syncViewport);
 
   return () => {
-    map.off('move resize', syncViewport);
-    for (const { name, value, priority } of previous) {
-      if (value) style.setProperty(name, value, priority);
-      else style.removeProperty(name);
-    }
+    map.off(TILE_MASK_VIEWPORT_EVENTS, syncViewport);
+    style.cssText = previous;
   };
 }
