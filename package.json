@@ -105,7 +105,7 @@
   },
   "peerDependencies": {
     "leaflet": "^1.9.4",
-    "leaflet.markercluster": "^1.5.3",
+    "leaflet.markercluster": "^2.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
@@ -141,7 +141,7 @@
     "husky": "^9.1.7",
     "jsdom": "^29.1.1",
     "leaflet": "^1.9.4",
-    "leaflet.markercluster": "^1.5.3",
+    "leaflet.markercluster": "^2.0.0",
     "prettier": "^3.9.6",
     "rimraf": "^6.1.4",
     "storybook": "10.6.2",
